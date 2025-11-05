@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>부채꼴 학습</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nanum+Gothic+Coding&family=Poor+Story&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -19,6 +22,7 @@
 
         <!-- Step 1: 추측하기 -->
         <main id="step-1" class="step-container">
+            <div id="score-display-1" class="score-display"></div>
             <h2>1단계: 추측하기</h2>
             <p class="question">이 부채꼴이 원 안에 몇 개나 들어갈까요?</p>
             <div id="svg-container-1" class="svg-container"></div>
@@ -63,6 +67,7 @@
             <p id="feedback-3" class="feedback"></p>
             <div id="formula-display-3" class="formula-display"></div>
             <button id="summary-btn" class="next-btn" style="display: none;">공식 정리하기</button>
+            <button id="retry-btn-3" class="retry-btn" style="display: none;">다시 풀기</button>
         </main>
 
         <!-- 공식 정리 카드 -->

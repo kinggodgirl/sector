@@ -38,6 +38,9 @@ document.addEventListener('DOMContentLoaded', () => {
         currentAngle: 90,
         correctAnswer: 4,
         currentStep: 1,
+        step1Correct: 0,
+        step1Incorrect: 0,
+        step1Attempts: 0,
         // 3단계 문제: [각도, 반지름] 쌍. 호의길이 계수, 넓이 계수가 모두 정수가 됨.
         step3Problems: [
             { angle: 30, r: 6 }, { angle: 45, r: 4 }, { angle: 60, r: 6 }, 
@@ -71,7 +74,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function drawSector(container, radius, angle, rotation = 0, color = 'var(--primary-color)') {
-        container.innerHTML = '';
+        // Remove existing SVG if any
+        const existingSvg = container.querySelector('svg');
+        if (existingSvg) {
+            existingSvg.remove();
+        }
+
         const svg = createSvgElement('svg', { viewBox: '0 0 200 200' });
         
         const circle = createSvgElement('circle', { cx: 100, cy: 100, r: radius, fill: 'none', stroke: '#eee', 'stroke-width': 2 });
@@ -90,53 +98,102 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Step 1: 초기화
     function initStep1() {
-        // 1. 문제 생성 (각도 설정)
-        const possibleAngles = [40, 50, 75, 80, 100, 110, 135, 150];
-        const randomAngle = possibleAngles[Math.floor(Math.random() * possibleAngles.length)];
-        state.currentAngle = randomAngle;
+        // 1. 문제 생성 (개수 기준) - 중심각이 정수가 아닐 수 있음
+        const numSectors = Math.floor(Math.random() * 10) + 3; // 3에서 12 사이의 정수
+        state.correctAnswer = numSectors;
+        state.currentAngle = 360 / numSectors;
         
-        // 2. 시각 자료 먼저 그리기 (오류 수정: 답 선택 전에 보이도록)
+        // 2. 시각 자료 그리기
         drawSector(svgContainers[0], 80, state.currentAngle);
 
-        // 3. 정답 및 선택지 설정
-        const exactCount = 360 / randomAngle;
-        state.correctAnswer = Math.round(exactCount);
-
+        // 3. 선택지 설정
         let choices = new Set([state.correctAnswer]);
-        while(choices.size < 5) {
-            let randomChoice = Math.max(2, Math.floor(exactCount) - 2 + Math.floor(Math.random() * 5));
-            choices.add(randomChoice);
+        while(choices.size < 4) {
+            let randomOffset = Math.floor(Math.random() * 5) - 2; // -2 to +2
+            let randomChoice = state.correctAnswer + randomOffset;
+            if (randomChoice > 1 && randomChoice !== state.correctAnswer) {
+                choices.add(randomChoice);
+            }
         }
         const sortedChoices = Array.from(choices).sort((a, b) => a - b);
 
         choiceBtns.forEach((btn, index) => {
-            btn.textContent = `${sortedChoices[index]}개`;
-            btn.dataset.value = sortedChoices[index];
+            if (sortedChoices[index]) {
+                btn.textContent = `${sortedChoices[index]}개`;
+                btn.dataset.value = sortedChoices[index];
+                btn.style.display = 'inline-block';
+            } else {
+                btn.style.display = 'none'; // 남는 버튼 숨기기
+            }
         });
 
         // 4. UI 상태 초기화
-        feedback1.textContent = '가장 가까운 개수를 골라보세요!';
+        updateScoreDisplay(); // Display the potentially reset score
+        feedback1.textContent = '이 부채꼴로 원을 완전히 채우려면 몇 개가 필요할까요?';
         feedback1.style.color = 'var(--text-color)';
         choiceBtns.forEach(b => b.disabled = false);
         retryBtn1.style.display = 'none';
     }
 
+    function visualizeSectors(container, numSectors, angle) {
+        // Remove existing SVG if any
+        const existingSvg = container.querySelector('svg');
+        if (existingSvg) {
+            existingSvg.remove();
+        }
+        
+        const svg = createSvgElement('svg', { viewBox: '0 0 200 200' }); // Create a new SVG element
+
+        for (let i = 0; i < numSectors; i++) {
+            const sector = createSvgElement('path', {
+                d: describeArc(100, 100, 80, i * angle, (i + 1) * angle),
+                fill: i % 2 === 0 ? 'var(--primary-color)' : 'var(--secondary-color)',
+                stroke: '#fff',
+                'stroke-width': 0.5
+            });
+            svg.appendChild(sector);
+        }
+        container.appendChild(svg); // Append the new SVG to the container
+    }
+
+    function updateScoreDisplay() {
+        const scoreDisplay1 = document.getElementById('score-display-1');
+        if(scoreDisplay1) {
+            scoreDisplay1.textContent = `정답: ${state.step1Correct} | 오답: ${state.step1Incorrect}`;
+        }
+    }
+
     // Step 1: 정답 확인
     choiceBtns.forEach(btn => {
         btn.addEventListener('click', () => {
-            // 정수 답변 로직 수정
-            const exactCount = 360 / state.currentAngle;
-            const roundedExactCount = Math.round(exactCount);
+            // Disable choices immediately to prevent multiple clicks
+            choiceBtns.forEach(b => b.disabled = true);
 
-            if (parseInt(btn.dataset.value) === state.correctAnswer) {
-                feedback1.innerHTML = `정답! 약 ${roundedExactCount}개가 들어가므로, ${state.correctAnswer}개가 가장 가까워요.`;
+            const userAnswer = parseInt(btn.dataset.value);
+
+            if (userAnswer === state.correctAnswer) {
+                state.step1Correct++;
+                feedback1.textContent = '정답입니다!';
                 feedback1.style.color = 'green';
             } else {
-                feedback1.innerHTML = `아쉬워요. 정답은 ${state.correctAnswer}개 입니다. (360 ÷ ${state.currentAngle} ≈ ${roundedExactCount})`;
+                state.step1Incorrect++;
+                feedback1.textContent = `아쉬워요. 정답은 ${state.correctAnswer}개 입니다.`;
                 feedback1.style.color = 'red';
             }
-            choiceBtns.forEach(b => b.disabled = true);
-            retryBtn1.style.display = 'inline-block';
+            
+            state.step1Attempts++;
+            updateScoreDisplay();
+            visualizeSectors(svgContainers[0], state.correctAnswer, state.currentAngle);
+
+            if (state.step1Attempts < 10) {
+                retryBtn1.style.display = 'inline-block';
+            } else {
+                // After 10 attempts, show a final message and don't show the retry button.
+                // Use a timeout to let the user see the result of their last attempt.
+                setTimeout(() => {
+                    feedback1.innerHTML = `10번의 학습이 끝났습니다! <br> 정답: ${state.step1Correct}, 오답: ${state.step1Incorrect}`;
+                }, 1500);
+            }
         });
     });
 
@@ -230,6 +287,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // --- 네비게이션 ---
     function goToStep(stepNumber) {
+        // If we are navigating away from Step 1, reset its state.
+        if (state.currentStep === 1 && stepNumber !== 1) {
+            state.step1Attempts = 0;
+            state.step1Correct = 0;
+            state.step1Incorrect = 0;
+        }
+
         state.currentStep = stepNumber;
         steps.forEach((step, index) => {
             step.style.display = (index + 1 === stepNumber) ? 'block' : 'none';
@@ -260,4 +324,5 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // --- 앱 시작 ---
     goToStep(1);
+    updateScoreDisplay();
 });
